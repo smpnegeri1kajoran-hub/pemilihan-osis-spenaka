@@ -282,6 +282,8 @@ async function resetAll(){
   }
   note='Semua suara dan status memilih direset.';render(true);
 }
+const INV='tidaksah';
+const nValid=()=>Object.values(S.votes).filter(v=>v.c!==INV).length,nInv=()=>Object.values(S.votes).filter(v=>v.c===INV).length;
 function tally(){const t={};Object.values(S.votes).forEach(v=>t[v.c]=(t[v.c]||0)+1);return t}
 function exportVoters(){
   if(!window.XLSX){note='Pustaka Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.';return render(true)}
@@ -335,7 +337,7 @@ const img=(c,cls)=>String(c.photo||'').startsWith('data:image/')?`<img class="${
 const pname=c=>esc(c.name)+(c.wakil?' &amp; '+esc(c.wakil):'');
 function bars(cs,t){
   if(!cs.length)return '<p class="mut">Belum ada kandidat.</p>';
-  const W=420,H=300,L=34,R=10,T=28,B=34,n=cs.length,total=Object.keys(S.votes).length,mx=Math.max(1,...cs.map(([id])=>t[id]||0)),st=Math.ceil(mx/5),top=st*Math.ceil(mx/st);
+  const W=420,H=300,L=34,R=10,T=28,B=34,n=cs.length,total=nValid(),mx=Math.max(1,...cs.map(([id])=>t[id]||0)),st=Math.ceil(mx/5),top=st*Math.ceil(mx/st);
   const Y=v=>H-B-v/top*(H-B-T),sl=(W-L-R)/n,bw=Math.min(72,sl*0.6);
   let g='';
   for(let v=0;v<=top;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--bd)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" style="fill:var(--mut)">${v}</text>`;
@@ -352,10 +354,10 @@ function toggleHide(){hide=!hide;try{localStorage.setItem('osis_hide',hide?'1':'
 function startPresent(){if(S.open)return;present=true;PH='ready';clearInterval(cdTimer);stopFx();goFull();render(true)}
 function stopPresent(){const fin=present&&PH==='show';present=false;clearInterval(cdTimer);stopFx();bc(fin?{phase:'done'}:{phase:'off'});try{const f=document.exitFullscreen||document.webkitExitFullscreen;if(f&&isFs()){const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}}catch(e){}render(true)}
 function liveTab(){
-  const vs=Object.values(S.voters),done=vs.filter(v=>v.voted).length,t=tally(),total=Object.keys(S.votes).length,cs=sorted(),tag=leadTag(cs,t);
+  const vs=Object.values(S.voters),done=vs.filter(v=>v.voted).length,t=tally(),total=nValid(),inv=nInv(),cs=sorted(),tag=leadTag(cs,t);
   const results=hide?`<div class="card c"><h2>Hasil disembunyikan</h2><p class="mut">Perolehan suara tidak ditampilkan di layar ini. Tekan "Tampilkan hasil" untuk melihatnya.</p></div>`
-  :`<div class="two"><div class="card"><h2>Perolehan suara (live)</h2><p class="mut" style="margin:-4px 0 12px">Persentase dihitung dari ${total} suara yang sudah masuk.</p><div class="lst">${cs.map(([id,c],i)=>{const n=t[id]||0;return `<div class="cl">${img(c,'thumb')}<div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:${tc(i)}">Paslon No ${esc(c.no)}</b>${tag(id)}</div><div class="mut">Ketua: <b>${esc(c.name)}</b>${c.wakil?'<br>Wakil: <b>'+esc(c.wakil)+'</b>':''}</div></div><div class="vn"><b>${n}</b><span class="mut">suara · ${total?Math.round(n/total*100):0}%</span></div></div>`}).join('')||'<span class="mut">Belum ada kandidat.</span>'}</div></div><div class="card"><h2>Diagram batang suara</h2>${bars(cs,t)}</div></div>`;
-  return `<div class="stats card"><div class="stat"><span class="mut">Terdaftar</span><b>${vs.length}</b></div><div class="stat"><span class="mut">Sudah memilih</span><b>${done}</b></div><div class="stat"><span class="mut">Belum memilih</span><b>${vs.length-done}</b></div><div class="stat"><span class="mut">Partisipasi</span><b>${vs.length?Math.round(done/vs.length*100):0}%</b></div></div>
+  :`<div class="two"><div class="card"><h2>Perolehan suara (live)</h2><p class="mut" style="margin:-4px 0 12px">Persentase dihitung dari ${total} suara sah (suara tidak sah: ${inv}).</p><div class="lst">${cs.map(([id,c],i)=>{const n=t[id]||0;return `<div class="cl">${img(c,'thumb')}<div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:${tc(i)}">Paslon No ${esc(c.no)}</b>${tag(id)}</div><div class="mut">Ketua: <b>${esc(c.name)}</b>${c.wakil?'<br>Wakil: <b>'+esc(c.wakil)+'</b>':''}</div></div><div class="vn"><b>${n}</b><span class="mut">suara · ${total?Math.round(n/total*100):0}%</span></div></div>`}).join('')||'<span class="mut">Belum ada kandidat.</span>'}</div></div><div class="card"><h2>Diagram batang suara</h2>${bars(cs,t)}</div></div>`;
+  return `<div class="stats card"><div class="stat"><span class="mut">Terdaftar</span><b>${vs.length}</b></div><div class="stat"><span class="mut">Sudah memilih</span><b>${done}</b></div><div class="stat"><span class="mut">Belum memilih</span><b>${vs.length-done}</b></div><div class="stat"><span class="mut">Partisipasi</span><b>${vs.length?Math.round(done/vs.length*100):0}%</b></div><div class="stat"><span class="mut">Suara tidak sah</span><b>${inv}</b></div></div>
   <div class="row" style="justify-content:flex-end;margin-bottom:14px"><button onclick="toggleHide()">${hide?'Tampilkan hasil':'Sembunyikan hasil'}</button><button class="p" ${S.open?'disabled':''} onclick="startPresent()">Mode layar tayang</button></div>
   ${S.open?'<p class="mut" style="text-align:right;margin:-6px 0 14px">Mode layar tayang baru bisa dibuka setelah pemilihan ditutup.</p>':''}
   ${results}
@@ -364,7 +366,7 @@ function liveTab(){
 function setDur(v){DUR=+v||10;render(true)}
 /* siarkan ke monitor.html lewat dokumen settings/tayang (hasil baru dikirim saat diumumkan) */
 function bc(d){try{setDoc(doc(db,'settings','tayang'),Object.assign({at:Date.now()},d)).catch(()=>{})}catch(e){}}
-function bcShow(){const t=tally(),cs=sorted(),vs=Object.values(S.voters);bc({phase:'show',res:cs.map(([id])=>({id,n:t[id]||0})),total:Object.keys(S.votes).length,dpt:vs.length,used:vs.filter(v=>v.voted).length})}
+function bcShow(){const t=tally(),cs=sorted(),vs=Object.values(S.voters);bc({phase:'show',res:cs.map(([id])=>({id,n:t[id]||0})),total:nValid(),inv:nInv(),dpt:vs.length,used:vs.filter(v=>v.voted).length})}
 function startCount(){clearInterval(cdTimer);stopFx();CNT=DUR;PH='count';render(true);bc({phase:'count',cnt:CNT,dur:DUR});cdTimer=setInterval(()=>{CNT--;if(CNT<=0){clearInterval(cdTimer);reveal()}else{render(true);bc({phase:'count',cnt:CNT,dur:DUR})}},1000)}
 function skipCount(){clearInterval(cdTimer);reveal()}
 function reveal(){PH='show';rv=true;setTimeout(()=>{rv=false},2500);render(true);bcShow();celebrate()}
@@ -400,7 +402,7 @@ function startFx(){
   fx.raf=requestAnimationFrame(frame);
 }
 function presentView(){
-  const cs=sorted(),t=tally(),total=Object.keys(S.votes).length,vs=Object.values(S.voters),done=vs.filter(v=>v.voted).length,tag=leadTag(cs,t),cols=cs.length<=3?Math.max(cs.length,1):cs.length===4?2:3;
+  const cs=sorted(),t=tally(),total=nValid(),inv=nInv(),vs=Object.values(S.voters),done=vs.filter(v=>v.voted).length,tag=leadTag(cs,t),cols=cs.length<=3?Math.max(cs.length,1):cs.length===4?2:3;
   const m=Math.max(0,...cs.map(([id])=>t[id]||0)),tops=cs.filter(([id])=>m>0&&(t[id]||0)===m),one=tops.length===1?tops[0]:null;
   const ctl=`<div class="ctl">${PH==='show'?'<button onclick="startCount()">↻ Ulangi hitung mundur</button>':PH==='count'?'<button onclick="skipCount()">Lewati »</button>':''}<button onclick="stopPresent()">✕ Keluar layar tayang</button></div>`;
   const logos=`<div class="logos"><img class="logo" src="logo.png" alt="" onerror="this.remove()"><img class="logo" src="kpu-osis.png" alt="" onerror="this.remove()"></div>`;
@@ -410,7 +412,7 @@ function presentView(){
   const ban=!total?'<div class="ban2">Belum ada suara yang masuk.</div>':one?`<div class="ban">🎉 Selamat kepada Paslon No ${esc(one[1].no)} – ${esc(one[1].name)}${one[1].wakil?' &amp; '+esc(one[1].wakil):''} 🎉</div>`:'<div class="ban2">Perolehan suara tertinggi seri. Keputusan selanjutnya ditentukan oleh panitia.</div>';
   return ctl+`<div class="pres show ${rv?'anim':''}">${logos}${h1('Hasil Pemilihan Ketua OSIS dan Wakil Ketua OSIS')}${ban}
   <div class="pg c${cols}${one?' has-win':''}${cs.length>6?' wide':''}${cs.length&&cs.length<=6?' fit':''}" style="${cs.length&&cs.length<=6?`grid-template-columns:${cs.map(([id])=>one&&one[0]===id?'1.5fr':'1fr').join(' ')};align-items:center`:''}">${cs.map(([id,c],i)=>{const n=t[id]||0,pc=total?Math.round(n/total*100):0,w=one&&one[0]===id;return `<div class="card pc${w?' win':''}" style="border-color:${COL[i%6]};border-width:2px">${img(c,'photo')}<div class="big" style="color:${tc(i)};font-weight:700">Paslon No ${esc(c.no)} ${tag(id)}</div><div><b>${esc(c.name)}</b>${c.wakil?' &amp; <b>'+esc(c.wakil)+'</b>':''}</div><div class="pnum" style="margin-top:4px">${n}</div><div class="mut" style="margin-bottom:8px">suara · ${pc}%</div><div class="bar"><i style="width:${pc}%;background:${COL[i%6]}"></i></div></div>`}).join('')}</div>
-  <p class="mut tot">Total ${total} suara masuk dari ${vs.length} pemilih terdaftar (partisipasi ${vs.length?Math.round(done/vs.length*100):0}%)</p></div>`;
+  <p class="mut tot">Total ${total} suara sah · ${inv} suara tidak sah, dari ${vs.length} pemilih terdaftar (partisipasi ${vs.length?Math.round(done/vs.length*100):0}%)</p></div>`;
 }
 function votersTab(){
   const ql=q.toLowerCase(),tx=x=>String(x==null?'':x),gi=g=>{const k=GROUPS.indexOf(g);return k<0?999:k};
@@ -448,7 +450,7 @@ function candsTab(){
 function recap(){
   const vs=Object.values(S.voters),dpt=vs.length,used=vs.filter(v=>v.voted).length,unused=dpt-used;
   const f1=n=>String(Math.round(n*10)/10).replace('.',','),pct=(a,b)=>b?f1(a/b*100)+'%':'0%';
-  const t=tally(),total=Object.keys(S.votes).length;
+  const t=tally(),total=nValid(),inv=nInv();
   const cand=sorted().map(([id,c])=>({c,n:t[id]||0}));cand.forEach(x=>{x.rank=1+cand.filter(y=>y.n>x.n).length;x.p=pct(x.n,total)});
   const catOf=v=>v.group==='Guru'?'guru':v.group==='Karyawan'?'karyawan':v.jk==='P'?'putri':v.jk==='L'?'putra':'siswa';
   const kat=[['putra','Siswa laki-laki'],['putri','Siswa perempuan'],['siswa','Siswa (JK belum diisi)'],['guru','Guru'],['karyawan','Karyawan']].map(([k,l])=>{const a=vs.filter(v=>catOf(v)===k);return{l,n:a.length,u:a.filter(v=>v.voted).length}}).filter(x=>x.n>0||!/JK belum/.test(x.l));
@@ -461,10 +463,10 @@ function recap(){
   const hrs=Object.keys(bk).map(Number).sort((a,b)=>a-b).map(k=>{const d=new Date(k),h=d.getHours();return{l:(days>1?p2(d.getDate())+'/'+p2(d.getMonth()+1)+' ':'')+p2(h)+'.00–'+p2(h+1)+'.00',n:bk[k]}});
   const top=Math.max(0,...cand.map(x=>x.n)),tops=cand.filter(x=>x.n===top&&top>0),nm=x=>'No '+esc(x.c.no)+' – '+esc(x.c.name)+(x.c.wakil?' &amp; '+esc(x.c.wakil):'');
   const win=!total?'Belum ada suara yang masuk.':S.open?'Hasil sementara: pemilihan masih berlangsung.':tops.length===1?`Pasangan calon dengan perolehan suara terbanyak: <b>${nm(tops[0])}</b> dengan ${tops[0].n} suara (${tops[0].p}).`:`Perolehan suara tertinggi seri antara ${tops.map(nm).join(' dan ')}; keputusan selanjutnya ditentukan oleh panitia.`;
-  return{dpt,used,unused,total,cand,kat,grp,hrs,pct,win,first:ts[0],last:ts[ts.length-1],fmt,
+  return{dpt,used,unused,total,inv,cand,kat,grp,hrs,pct,win,first:ts[0],last:ts[ts.length-1],fmt,
     tgl:new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),
-    warn:total!==used?`Catatan: jumlah suara masuk (${total}) tidak sama dengan jumlah pemilih yang tercatat sudah memilih (${used}). Periksa sebelum mencetak.`:'',
-    sum:[['Status pemilihan',S.open?'Masih dibuka':'Sudah ditutup'],['Jumlah pemilih terdaftar',dpt],['Suara digunakan (sudah memilih)',used],['Suara tidak digunakan (belum memilih)',unused],['Persentase partisipasi',pct(used,dpt)],['Persentase tidak memilih',pct(unused,dpt)],['Suara sah',total],['Suara tidak sah',0]]};
+    warn:total+inv!==used?`Catatan: jumlah suara masuk (${total+inv}) tidak sama dengan jumlah pemilih yang tercatat sudah memilih (${used}). Periksa sebelum mencetak.`:'',
+    sum:[['Status pemilihan',S.open?'Masih dibuka':'Sudah ditutup'],['Jumlah pemilih terdaftar',dpt],['Suara digunakan (sudah memilih)',used],['Suara tidak digunakan (belum memilih)',unused],['Persentase partisipasi',pct(used,dpt)],['Persentase tidak memilih',pct(unused,dpt)],['Suara sah',total],['Suara tidak sah',inv]]};
 }
 const RK={tempat:'',tgl:'',pembina:'',ketua:''};try{Object.assign(RK,JSON.parse(localStorage.getItem('osis_rk')||'{}'))}catch(e){}
 function saveRK(){try{localStorage.setItem('osis_rk',JSON.stringify(RK))}catch(e){}render(true)}
@@ -493,7 +495,7 @@ function narasi(R){
   const a=S.open
     ?`Pada hari ini, ${tgl}, ${waktu}, bertempat di <b>${tmp}</b>, pemungutan suara pemilihan Ketua OSIS dan Wakil Ketua OSIS SMP Negeri 1 Kajoran yang diselenggarakan oleh Komisi Pemilihan OSIS (KPU OSIS) secara elektronik <b>masih berlangsung</b>. Rekapitulasi di bawah ini merupakan <b>hasil sementara</b>.`
     :`Pada hari ini, ${tgl}, ${waktu}, bertempat di <b>${tmp}</b>, Komisi Pemilihan OSIS (KPU OSIS) SMP Negeri 1 Kajoran telah melaksanakan pemungutan suara pemilihan Ketua OSIS dan Wakil Ketua OSIS secara elektronik, dengan pemilih yang terdiri atas siswa, guru, dan karyawan.`;
-  const b=`Berdasarkan daftar pemilih, jumlah pemilih terdaftar sebanyak ${n(R.dpt)} orang. Dari jumlah tersebut, pemilih yang ${S.open?'telah ':''}menggunakan hak pilihnya sebanyak ${n(R.used)} orang (${R.pct(R.used,R.dpt)}) dan yang ${S.open?'belum':'tidak'} menggunakan hak pilihnya sebanyak ${n(R.unused)} orang (${R.pct(R.unused,R.dpt)}). Jumlah suara sah sebanyak ${n(R.total)} suara dan suara tidak sah sebanyak <b>0</b> (nol) suara. Adapun perolehan suara masing-masing pasangan calon adalah sebagai berikut:`;
+  const b=`Berdasarkan daftar pemilih, jumlah pemilih terdaftar sebanyak ${n(R.dpt)} orang. Dari jumlah tersebut, pemilih yang ${S.open?'telah ':''}menggunakan hak pilihnya sebanyak ${n(R.used)} orang (${R.pct(R.used,R.dpt)}) dan yang ${S.open?'belum':'tidak'} menggunakan hak pilihnya sebanyak ${n(R.unused)} orang (${R.pct(R.unused,R.dpt)}). Jumlah suara sah sebanyak ${n(R.total)} suara dan suara tidak sah sebanyak ${n(R.inv)} suara. Adapun perolehan suara masing-masing pasangan calon adalah sebagai berikut:`;
   return `<div class="nar"><p>${a}</p><p>${b}</p></div>`;
 }
 function rekapTab(){
@@ -511,7 +513,7 @@ function rekapTab(){
   ${narasi(R)}
   <div class="cols3"><div><h3>Ringkasan pemilih</h3>${T([['Keterangan'],['Jumlah',1]],R.sum.map(x=>[x[0],x[1]]))}</div>
   <div><h3>Rekap per kategori</h3>${T([['Kategori'],['Terdaftar',1],['Memilih',1],['Belum',1],['%',1]],R.kat.map(x=>[x.l,x.n,x.u,x.n-x.u,pc(x.u,x.n)]))}</div></div>
-  <h3>Perolehan suara pasangan calon</h3>${T([['No',1],['Foto'],['Calon Ketua'],['Calon Wakil'],['Suara',1],['% suara sah',1],['Peringkat',1]],cr,['','','','Total suara sah',R.total,R.total?'100%':'0%',''])}
+  <h3>Perolehan suara pasangan calon</h3>${T([['No',1],['Foto'],['Calon Ketua'],['Calon Wakil'],['Suara',1],['% suara sah',1],['Peringkat',1]],[...cr,Object.assign(['','','','Jumlah suara sah',R.total,R.total?'100%':'0%',''],{cls:'tot'}),['','','','Suara tidak sah',R.inv,'','']],['','','','Total suara masuk',R.total+R.inv,'',''])}
   <p class="nt">${R.win}</p>
   <h3>Rekap partisipasi per kelas</h3><div class="cols"><div>${T(gh,g1.map(gr))}</div><div>${T(gh,g2.map(gr),['Total',R.dpt,R.used,R.unused,pc(R.used,R.dpt)])}</div></div>
   <div class="sig"><div>Mengetahui,<br>Pembina OSIS<div class="ln"></div>${RK.pembina?`<b class="nm">${esc(RK.pembina)}</b>`:'(............................)'}</div><div>Kajoran, ${R.tgl}<br>Ketua KPU OSIS<div class="ln"></div>${RK.ketua?`<b class="nm">${esc(RK.ketua)}</b>`:'(............................)'}</div></div></div></div>`;
@@ -520,7 +522,7 @@ function exportRekap(){
   if(!window.XLSX){note='Pustaka Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.';return render(true)}
   const R=recap(),wb=XLSX.utils.book_new(),add=(n,a)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),n);
   add('Ringkasan',[['REKAPITULASI HASIL PEMILIHAN KETUA OSIS DAN WAKIL KETUA OSIS'],['SMP Negeri 1 Kajoran'],['Dicetak pada',R.tgl],[],['Keterangan','Jumlah'],...R.sum,[],['Pembina OSIS',RK.pembina||''],['Ketua KPU OSIS',RK.ketua||'']]);
-  add('Kandidat',[['No','Calon Ketua','Calon Wakil','Suara','% suara sah','Peringkat'],...R.cand.map(x=>[x.c.no,x.c.name,x.c.wakil||'',x.n,x.p,x.rank]),['','','Total suara sah',R.total,'','']]);
+  add('Kandidat',[['No','Calon Ketua','Calon Wakil','Suara','% suara sah','Peringkat'],...R.cand.map(x=>[x.c.no,x.c.name,x.c.wakil||'',x.n,x.p,x.rank]),['','','Jumlah suara sah',R.total,'',''],['','','Suara tidak sah',R.inv,'',''],['','','Total suara masuk',R.total+R.inv,'','']]);
   add('Per Kelas',[['Kelas','Terdaftar','Menggunakan hak pilih','Tidak menggunakan','% partisipasi'],...R.grp.map(x=>[x.l,x.n,x.u,x.n-x.u,R.pct(x.u,x.n)]),['Total',R.dpt,R.used,R.unused,R.pct(R.used,R.dpt)]]);
   add('Per Kategori',[['Kategori','Terdaftar','Memilih','Belum memilih','% partisipasi'],...R.kat.map(x=>[x.l,x.n,x.u,x.n-x.u,R.pct(x.u,x.n)])]);
   add('Per Jam',[['Jam','Jumlah suara'],...R.hrs.map(h=>[h.l,h.n])]);

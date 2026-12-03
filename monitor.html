@@ -82,6 +82,9 @@ button.d{color:var(--err)}button:disabled{opacity:.4;cursor:not-allowed}
 @media (max-height:820px){.pres.show .pg.fit{margin-top:16px}}
 .chip.sr{color:#e08a00;border-color:#e08a00}
 .mm .donetxt{font-size:clamp(2.4rem,4.8vw,4.6rem)!important;line-height:1.2;text-wrap:balance;max-width:1200px;margin:6px auto 4px}
+.cand .chk{margin-top:8px;font-weight:700;color:var(--pri)}
+.modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+.mbox{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:22px;max-width:540px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.45)}.mbox h2{margin:0 0 8px}.mbox p{margin:8px 0}
 </style>
 </head>
 <body>
@@ -207,7 +210,7 @@ async function doLogin(idArg){
     if(!s.exists())return m('Nomor tidak terdaftar. Silakan lapor ke panitia.');
     const v=s.data();
     if(v.voted)return m('Nomor ini sudah menggunakan hak pilih.');
-    V={stage:'ballot',id,name:v.name,group:v.group,sel:null};PA={name:v.name||'',group:v.group||'',kat:katOf(v.group,v.jk)};presence(true);render(true);
+    V={stage:'ballot',id,name:v.name,group:v.group,sels:[]};PA={name:v.name||'',group:v.group||'',kat:katOf(v.group,v.jk)};presence(true);render(true);
   }catch(e){m('Gagal memeriksa data. Periksa koneksi internet.')}
 }
 /* ---------- pindai QR kartu pemilih ---------- */
@@ -258,12 +261,20 @@ async function onQR(txt){
   const id=clean(txt.slice(5));if(!id)return false;
   stopScan();await doLogin(id);return true;
 }
+/* memilih lebih dari 1 paslon = suara TIDAK SAH (dicatat tanpa menyebut pilihan) */
+function askSubmit(){
+  const sl=(V.sels||[]).filter(id=>S.candidates[id]);
+  if(!sl.length||V.busy||!S.open)return;
+  if(sl.length>1){V.confirm=true;render(true)}else submitVote();
+}
+function closeConfirm(){V.confirm=false;render(true)}
 async function submitVote(){
-  if(!V.sel||V.busy||!S.open)return;
-  V.busy=true;render(true);
+  const sl=(V.sels||[]).filter(id=>S.candidates[id]);
+  if(!sl.length||V.busy||!S.open)return;
+  V.confirm=false;V.busy=true;render(true);
   try{
     const b=writeBatch(db);
-    b.set(doc(collection(db,'votes')),{c:V.sel,t:Date.now()});
+    b.set(doc(collection(db,'votes')),{c:sl.length===1?sl[0]:'tidaksah',t:Date.now()});
     b.update(doc(db,'voters',V.id),{voted:true,at:Date.now()});
     await b.commit();
     V={stage:'done'};render(true);setTimeout(()=>{V={stage:'login'};render(true);presence(false)},6000);
@@ -380,7 +391,7 @@ function render(force){
     document.body.classList.toggle('mm',!tv);document.body.classList.toggle('pm',tv);
     if(tv){
       /* jangan gambar ulang jika tidak ada perubahan; angka hitung mundur diganti di tempat (mencegah kedip) */
-      const struct=T.phase==='count'?'count':'show|'+JSON.stringify(T.res||[])+'|'+T.total+'|'+T.dpt+'|'+T.used+'|'+Object.keys(S.candidates).length;
+      const struct=T.phase==='count'?'count':'show|'+JSON.stringify(T.res||[])+'|'+T.total+'|'+(T.inv||0)+'|'+T.dpt+'|'+T.used+'|'+Object.keys(S.candidates).length;
       const cd=$('app').querySelector('.cdn');
       if(struct===monSig&&$('app').querySelector('.pres')){
         if(T.phase==='count'&&cd&&monCnt!==T.cnt){monCnt=T.cnt;cd.textContent=T.cnt;cd.style.animation='none';void cd.offsetWidth;cd.style.animation=''}
@@ -450,11 +461,11 @@ function tayangView(T){
   const ban=!total?'<div class="ban2">Belum ada suara yang masuk.</div>':one?`<div class="ban">🎉 Selamat kepada Paslon No ${esc(one[1].no)} – ${esc(one[1].name)}${one[1].wakil?' &amp; '+esc(one[1].wakil):''} 🎉</div>`:'<div class="ban2">Perolehan suara tertinggi seri. Keputusan selanjutnya ditentukan oleh panitia.</div>';
   return fsb+`<div class="pres show ${mrv?'anim':''}">${logos}${h1('Hasil Pemilihan Ketua OSIS dan Wakil Ketua OSIS')}${ban}
   <div class="pg c${cols}${one?' has-win':''}${cs.length>6?' wide':''}${cs.length&&cs.length<=6?' fit':''}" style="${cs.length&&cs.length<=6?`grid-template-columns:${cs.map(([id])=>one&&one[0]===id?'1.5fr':'1fr').join(' ')};align-items:center`:''}">${cs.map(([id,c],i)=>{const n=res[id]||0,pc=total?Math.round(n/total*100):0,w=one&&one[0]===id;return `<div class="card pc${w?' win':''}" style="border-color:${COL[i%6]};border-width:2px">${img(c,'photo')}<div class="big" style="color:${tc(i)};font-weight:700">Paslon No ${esc(c.no)} ${tag(id)}</div><div><b>${esc(c.name)}</b>${c.wakil?' &amp; <b>'+esc(c.wakil)+'</b>':''}</div><div class="pnum" style="margin-top:4px">${n}</div><div class="mut" style="margin-bottom:8px">suara · ${pc}%</div><div class="bar"><i style="width:${pc}%;background:${COL[i%6]}"></i></div></div>`}).join('')}</div>
-  <p class="mut tot">Total ${total} suara masuk dari ${dpt} pemilih terdaftar (partisipasi ${dpt?Math.round(done/dpt*100):0}%)</p></div>`;
+  <p class="mut tot">Total ${total} suara sah · ${T.inv||0} suara tidak sah, dari ${dpt} pemilih terdaftar (partisipasi ${dpt?Math.round(done/dpt*100):0}%)</p></div>`;
 }
 function tayangOn(T){return !!((T.phase==='count'||T.phase==='show')&&T.at&&Math.abs(Date.now()-T.at)<6*3600*1000)}
 function doneView(){
-  return `<div class="donewrap">${fsOk?'<button class="fsbtn" onclick="goFull()">⛶ Layar penuh</button>':''}<header class="hd"><div class="logos"><img class="logo" src="logo.png" alt="" onerror="this.remove()"><img class="logo" src="kpu-osis.png" alt="" onerror="this.remove()"></div><div class="sch">SMP Negeri 1 Kajoran</div><h1 class="donetxt">Pemilihan suara telah selesai dilaksanakan</h1></header><p class="emp">Terima kasih kepada seluruh pemilih atas partisipasinya.</p></div>`;
+  return `<div class="donewrap">${fsOk?'<button class="fsbtn" onclick="goFull()">⛶ Layar penuh</button>':''}<header class="hd"><div class="logos"><img class="logo" src="logo.png" alt="" onerror="this.remove()"><img class="logo" src="kpu-osis.png" alt="" onerror="this.remove()"></div><h1 class="donetxt">Pemilihan suara telah selesai dilaksanakan</h1><div class="sch">SMP Negeri 1 Kajoran</div></header><p class="emp">Terima kasih kepada seluruh pemilih atas partisipasinya.</p></div>`;
 }
 function monitorView(){
   const now=Date.now(),ms=x=>x&&x.toMillis?x.toMillis():now;
@@ -473,11 +484,13 @@ function loginView(){return `<div class="card"><h2>Login admin</h2><div class="r
 function voteView(){
   if(V.stage==='done')return `<div class="card c"><div class="no ok">✓</div><h2 class="big">Terima kasih, suara Anda telah tercatat.</h2><p class="mut">Layar akan kembali otomatis untuk pemilih berikutnya.</p></div>`;
   if(V.stage==='ballot'){
-    const cs=Object.entries(S.candidates).sort((a,b)=>a[1].no-b[1].no);
-    return `<div class="card"><h2>Halo, ${esc(V.name)} <span class="mut">(${esc(V.group)})</span></h2><p class="mut">Pilih salah satu kandidat, lalu tekan Kirim Suara.</p></div>
-    <div class="pg c${cs.length<=3?Math.max(cs.length,1):cs.length===4?2:3}">${cs.map(([id,c])=>`<button class="cand ${V.sel===id?'s':''}" onclick="pick('${id}')">${img(c,'photo')}<div class="no">${esc(c.no)}</div><b class="big">${esc(c.name)}</b>${c.wakil?`<div class="big">&amp; ${esc(c.wakil)}</div>`:''}<div class="mut" style="margin-top:6px">${esc(c.vision)}</div></button>`).join('')||'<div class="card">Belum ada kandidat.</div>'}</div>
-    <div class="card row" style="margin-top:14px"><span>${V.sel&&S.candidates[V.sel]?'Pilihan: No '+esc(S.candidates[V.sel].no)+' – '+pname(S.candidates[V.sel]):'Belum memilih'}</span><button onclick="cancelV()">Batal</button><button class="p" ${V.sel&&!V.busy?'':'disabled'} onclick="submitVote()">${V.busy?'Menyimpan...':'Kirim Suara'}</button></div>
-    ${V.msg?`<p class="err">${esc(V.msg)}</p>`:''}`;
+    const cs=Object.entries(S.candidates).sort((a,b)=>a[1].no-b[1].no),sl=(V.sels||[]).filter(id=>S.candidates[id]),multi=sl.length>1,nl=sl.map(id=>'No '+esc(S.candidates[id].no)).join(', ');
+    return `<div class="card"><h2>Halo, ${esc(V.name)} <span class="mut">(${esc(V.group)})</span></h2><p class="mut">Pilih <b>satu</b> paslon, lalu tekan Kirim Suara. Memilih lebih dari satu paslon membuat suara <b>tidak sah</b>.</p></div>
+    <div class="pg c${cs.length<=3?Math.max(cs.length,1):cs.length===4?2:3}">${cs.map(([id,c])=>`<button class="cand ${(V.sels||[]).includes(id)?'s':''}" onclick="pick('${id}')">${img(c,'photo')}<div class="no">${esc(c.no)}</div><b class="big">${esc(c.name)}</b>${c.wakil?`<div class="big">&amp; ${esc(c.wakil)}</div>`:''}<div class="mut" style="margin-top:6px">${esc(c.vision)}</div>${(V.sels||[]).includes(id)?'<div class="chk">✓ Dipilih</div>':''}</button>`).join('')||'<div class="card">Belum ada kandidat.</div>'}</div>
+    <div class="card" style="margin-top:14px"><div>${sl.length?'Pilihan: <b>'+nl+'</b>':'Belum memilih'}</div>${multi?`<p class="err" style="margin:6px 0 0"><b>Peringatan:</b> Anda memilih ${sl.length} paslon. Suara dengan lebih dari satu pilihan dianggap <b>TIDAK SAH</b>.</p>`:''}
+    <div class="row" style="margin-top:10px;justify-content:flex-end"><button onclick="cancelV()">Batal</button><button class="p" ${sl.length&&!V.busy?'':'disabled'} onclick="askSubmit()">${V.busy?'Menyimpan...':'Kirim Suara'}</button></div></div>
+    ${V.msg?`<p class="err">${esc(V.msg)}</p>`:''}
+    ${V.confirm&&multi?`<div class="modal"><div class="mbox"><h2>Yakin memilih lebih dari 1 paslon?</h2><p>Anda memilih <b>${sl.length} paslon</b> (${nl}).</p><p>Suara dengan lebih dari satu pilihan dianggap <b class="err">TIDAK SAH</b> dan <b>tidak dihitung</b> untuk paslon mana pun, seperti pada pemilu sesungguhnya.</p><p class="mut">Suara tidak dapat diubah setelah dikirim.</p><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="p" onclick="closeConfirm()">Kembali memilih</button><button class="d" onclick="submitVote()">Ya, kirim suara tidak sah</button></div></div></div>`:''}`;
   }
   if(scan.on)return `<div class="card lc"><h2>Pindai QR pada kartu pemilih</h2><p class="mut">Arahkan kode QR di kartu ke kamera tablet.</p>
     <div style="max-width:420px;margin:0 auto"><video id="qv" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000;${scan.facing==='user'?'transform:scaleX(-1)':''}"></video></div>
@@ -554,8 +567,8 @@ function ctrlTab(){
   <div class="card"><h2>Reset</h2><p class="mut">Menghapus semua suara dan status memilih. Gunakan hanya untuk uji coba sebelum hari-H.</p><button class="d" onclick="resetAll()">${armed?'Klik lagi untuk konfirmasi reset':'Reset semua suara'}</button></div>`;
 }
 
-Object.assign(window,{doLogin,submitVote,adminLogin,logout,addVoter,bulkAdd,addCand,setOpen,delDoc,resetAll,exportCsv,tog,render,setJk,goFull,startScan,flipCam,cancelScan,toggleHide,startPresent,stopPresent,CD,importExcel,template,pickPhoto,editCand,cancelCD,
-  pick:id=>{V.sel=id;render(true)},cancelV:()=>{V={stage:'login'};render(true);presence(false)}});
+Object.assign(window,{doLogin,submitVote,adminLogin,logout,addVoter,bulkAdd,addCand,setOpen,delDoc,resetAll,exportCsv,tog,render,setJk,goFull,startScan,flipCam,cancelScan,askSubmit,closeConfirm,toggleHide,startPresent,stopPresent,CD,importExcel,template,pickPhoto,editCand,cancelCD,
+  pick:id=>{const a=V.sels||[];V.sels=a.includes(id)?a.filter(x=>x!==id):[...a,id];render(true)},cancelV:()=>{V={stage:'login'};render(true);presence(false)}});
 Object.defineProperties(window,{
   view:{get:()=>view,set:v=>{view=v},configurable:true},
   tab:{get:()=>tab,set:v=>{tab=v},configurable:true},
